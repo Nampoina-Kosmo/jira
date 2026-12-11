@@ -183,7 +183,7 @@ def fetch_new() -> list[dict]:
     return mails
 
 
-def mark_done(mail_id: str, issue_key: str | None, mail: dict) -> None:
+def mark_done(mail_id: str, issue_key: str | None, mail: dict, created: bool) -> None:
     status = None
     if issue_key:  # statut actuel du ticket, pour détecter ensuite ses changements dans Jira
         try:
@@ -192,7 +192,7 @@ def mark_done(mail_id: str, issue_key: str | None, mail: dict) -> None:
             status = "Nouvelle demande"
     state = st.load()
     state[mail_id] = {"issue_key": issue_key, "status": status}
-    if issue_key and mail["requester"]:  # pour prévenir le demandeur des évolutions du ticket
+    if created and issue_key and mail["requester"]:  # seulement un ticket créé par ce mail : pas un doublon
         state[mail_id].update(requester=mail["requester"], subject=mail["subject"])
     st.save(state)
 
@@ -247,7 +247,7 @@ async def main() -> None:
             except Exception as exc:  # le ticket existe : ne pas le recréer au prochain passage
                 print(f"Pièces jointes non ajoutées : {exc!r}")
         if not DRY_RUN:
-            mark_done(mail["id"], issue_key, mail)
+            mark_done(mail["id"], issue_key, mail, bool(verdict.get("create")))
     folders.sync(DRY_RUN)       # mail -> Jira
     jira_to_mail.sync(DRY_RUN)  # Jira -> mail
     notify.sync(DRY_RUN)        # prévient les demandeurs
